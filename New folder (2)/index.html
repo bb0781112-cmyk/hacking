@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cyber Terminal Game</title>
+
+<!-- SweetAlert CDN -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<style>
+:root {
+    --neon:#00ff41;
+    --bg:#010a01;
+    --danger:#ff003c;
+    --shield:#00ecff;
+}
+
+body{
+    background:var(--bg);
+    color:var(--neon);
+    font-family:'Courier New',monospace;
+    margin:0;
+    overflow:visible;
+}
+
+#main-frame{
+    display:grid;
+    grid-template-columns:300px 1fr;
+    height:100vh;
+    gap:10px;
+    padding:10px;
+}
+
+#network-map{
+    border:1px solid var(--neon);
+    padding:15px;
+    background:rgba(0,20,0,0.8);
+}
+
+#trace-alert{
+    padding:8px;
+    border:2px solid var(--danger);
+    color:var(--danger);
+    display:none;
+    text-align:center;
+    font-weight:bold;
+    margin-bottom:10px;
+}
+
+#trace-progress-container{
+    width:100%;
+    height:20px;
+    background:#111;
+    border:1px solid var(--danger);
+    display:none;
+    margin-bottom:10px;
+    position:relative;
+}
+
+#trace-fill{
+    height:100%;
+    width:0%;
+    background:var(--danger);
+}
+
+#trace-text{
+    position:absolute;
+    width:100%;
+    text-align:center;
+    font-size:12px;
+    color:white;
+    top:2px;
+}
+
+#terminal-container{
+    border:1px solid var(--neon);
+    display:flex;
+    flex-direction:column;
+    background:black;
+}
+
+#output{
+    flex-grow:1;
+    padding:20px;
+    overflow-y:auto;
+    scroll-behavior:smooth;
+}
+
+/* Custom Scrollbar */
+#output::-webkit-scrollbar{
+    width:8px;
+}
+#output::-webkit-scrollbar-thumb{
+    background:var(--neon);
+    border-radius:5px;
+}
+#output::-webkit-scrollbar-track{
+    background:black;
+}
+
+.input-area{
+    display:flex;
+    padding:10px;
+    border-top:1px solid var(--neon);
+}
+
+input{
+    background:transparent;
+    border:none;
+    color:var(--neon);
+    flex-grow:1;
+    outline:none;
+}
+
+.success{color:var(--shield);}
+.danger{color:var(--danger);}
+.level-up{
+    background:var(--neon);
+    color:black;
+    padding:5px;
+    margin:5px 0;
+    font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+
+<div id="main-frame">
+
+<div id="network-map">
+    <div id="current-level-tag">TARGET: Local Server</div>
+    <div id="trace-alert">!!! TRACE ACTIVE !!!</div>
+    <div id="trace-progress-container">
+        <div id="trace-fill"></div>
+        <div id="trace-text">TRACE: 0%</div>
+    </div>
+    <div id="stats">XP: 500 | LVL: 1</div>
+</div>
+
+<div id="terminal-container">
+    <div id="output">
+        <div class="success">[SYSTEM] Multi-Level Protocol Online...</div>
+        <div>Type 'hack' to begin the mission.</div>
+    </div>
+
+    <div class="input-area">
+        <span>ghost@terminal:~$</span>
+        <input type="text" id="cmdInput" autocomplete="off" autofocus>
+    </div>
+</div>
+
+</div>
+
+<script>
+const output=document.getElementById('output');
+const cmdInput=document.getElementById('cmdInput');
+const traceFill=document.getElementById('trace-fill');
+const traceText=document.getElementById('trace-text');
+const levelTag=document.getElementById('current-level-tag');
+const statsTag=document.getElementById('stats');
+
+let xp=500;
+let level=1;
+let trace=0;
+let hacking=false;
+let gameOver=false;
+
+const levels=[
+    {name:"Local Server",speed:1,reward:1000},
+    {name:"Security Grid",speed:2,reward:2000},
+    {name:"Cyber Core",speed:3,reward:4000}
+];
+
+cmdInput.addEventListener('keydown',e=>{
+    if(e.key==="Enter"){
+        const val=cmdInput.value.toLowerCase().trim();
+        cmdInput.value="";
+        handleCommand(val);
+    }
+});
+
+function handleCommand(cmd){
+
+if(gameOver && cmd!=="restart"){
+    print("Game Over. Type restart.","danger");
+    return;
+}
+
+switch(cmd){
+
+case "hack":
+Swal.fire({
+title:"Hack Initiated",
+text:"Mission Starting...",
+icon:"success",
+background:"#000",
+color:"#00ff41",
+confirmButtonColor:"#00ff41"
+});
+startLevel();
+break;
+
+case "shield":
+if(xp>=50 && hacking){
+xp-=50;
+trace=Math.max(0,trace-15);
+print("Shield Activated","success");
+updateStats();
+}
+break;
+
+case "restart":
+restartGame();
+break;
+
+default:
+print("Unknown command","danger");
+}
+}
+
+function startLevel(){
+if(hacking) return;
+
+hacking=true;
+trace=0;
+
+document.getElementById('trace-alert').style.display="block";
+document.getElementById('trace-progress-container').style.display="block";
+
+let progress=0;
+const lvl=levels[level-1];
+
+print("ACCESSING "+lvl.name,"danger");
+
+const traceInt=setInterval(()=>{
+trace+=lvl.speed;
+traceFill.style.width=trace+"%";
+traceText.innerText="TRACE: "+Math.floor(trace)+"%";
+
+if(trace>=100){
+clearInterval(traceInt);
+gameOverFunc();
+}
+},200);
+
+const hackInt=setInterval(()=>{
+progress+=5;
+print("Decrypting... "+progress+"%");
+if(progress>=100){
+clearInterval(hackInt);
+clearInterval(traceInt);
+winLevel();
+}
+},400);
+}
+
+function winLevel(){
+hacking=false;
+xp+=levels[level-1].reward;
+print("MISSION COMPLETE! +"+levels[level-1].reward+" XP","success");
+
+if(level<levels.length){
+level++;
+levelTag.innerText="TARGET: "+levels[level-1].name;
+print("Next Mission Unlocked!","level-up");
+}else{
+print("ALL MISSIONS COMPLETE!","level-up");
+}
+
+updateStats();
+hideTrace();
+}
+
+function gameOverFunc(){
+gameOver=true;
+hacking=false;
+print("TRACE COMPLETE! SYSTEM LOCKED!","danger");
+hideTrace();
+}
+
+function restartGame(){
+xp=500;
+level=1;
+trace=0;
+hacking=false;
+gameOver=false;
+levelTag.innerText="TARGET: Local Server";
+updateStats();
+hideTrace();
+print("System Restarted.","success");
+}
+
+function hideTrace(){
+document.getElementById('trace-alert').style.display="none";
+document.getElementById('trace-progress-container').style.display="none";
+traceFill.style.width="0%";
+}
+
+function updateStats(){
+statsTag.innerText="XP: "+xp+" | LVL: "+level;
+}
+
+function print(text,type=""){
+const div=document.createElement("div");
+div.className=type;
+div.innerHTML="> "+text;
+output.appendChild(div);
+output.scrollTop=output.scrollHeight;
+}
+</script>
+
+</body>
+</html>
